@@ -10,7 +10,26 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background:var(--bg);font-size:14px}
 #app{display:grid;grid-template-rows:54px 1fr;grid-template-columns:58px 1fr 290px;height:100vh}
-header{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header{grid-column:1/4;position:relative;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.hs{display:flex;align-items:center;gap:10px;padding:0 12px;height:100%}
+#navw{grid-column:1;grid-row:2;position:relative;min-height:0;display:flex}
+#navw nav{flex:1}
+#tplw{display:none}
+.sw{position:relative;min-width:0}
+.arr{position:absolute;top:0;bottom:0;width:30px;border:0;display:none;align-items:center;justify-content:center;z-index:3;color:#374151;cursor:pointer;padding:0}
+.arr.show{display:flex}
+.arr.l{left:0;background:linear-gradient(90deg,#fff 60%,rgba(255,255,255,0))}
+.arr.r{right:0;background:linear-gradient(270deg,#fff 60%,rgba(255,255,255,0))}
+.arr svg{width:18px;height:18px}
+.strip{display:flex;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:100%;padding:0 6px}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:0 0 auto;width:66px;height:56px;border:1px solid transparent;background:none;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#374151;font-size:10.5px;line-height:1.1;padding:2px}
+.strip button:hover{background:#f1f5fb;border-color:#dbe4f3}
+.strip button svg{width:30px;height:21px;flex:0 0 auto}
+.strip button span{text-align:center;max-width:64px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.strip i{flex:0 0 1px;height:34px;background:var(--line);margin:0 3px}
+#bIns svg{width:20px;height:20px}
+#bIns{padding:0 10px;display:grid;place-items:center}
 .brand{font-weight:700;font-size:17px;color:var(--acc);margin-right:8px;white-space:nowrap}
 .grp{display:flex;align-items:center;gap:2px;padding-right:10px;border-right:1px solid var(--line)}
 .sp{flex:1}
@@ -27,7 +46,7 @@ nav{background:var(--panel);border-right:1px solid var(--line);display:flex;flex
 nav .ib{width:42px;height:40px}
 nav .ib.on{background:var(--acc2);color:var(--acc)}
 nav hr{width:30px;border:0;border-top:1px solid var(--line);margin:4px 0}
-main{position:relative;overflow:hidden;background:#fff}
+main{position:relative;overflow:hidden;background:#fff;grid-column:2;grid-row:2}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;display:block}
 #cv.draw{cursor:crosshair}
 #cv .sel{filter:drop-shadow(0 0 1.5px #3b82f6) drop-shadow(0 0 2.5px #60a5fa)}
@@ -68,16 +87,21 @@ textarea{width:100%;height:70px;padding:6px 8px;resize:vertical;margin-bottom:10
 body{overscroll-behavior:none}
 @media (pointer:coarse){nav .ib{width:48px;height:46px}.row input[type=checkbox]{width:22px;height:22px}.row select,.row input[type=text],.row input[type=number]{height:38px;font-size:15px}}
 @media (max-width:900px){
-  #app{grid-template-columns:1fr;grid-template-rows:52px 1fr 58px;height:100dvh}
-  header{grid-column:1;gap:4px;padding:0 6px;overflow-x:auto;scrollbar-width:none}
-  header::-webkit-scrollbar{display:none}
+  #app{grid-template-columns:1fr;grid-template-rows:52px 1fr 60px 58px;height:100dvh}
+  header{grid-column:1}
+  .hs{gap:4px;padding:0 6px;overflow-x:auto;scrollbar-width:none}
+  .hs::-webkit-scrollbar{display:none}
+  #tplw{display:block;grid-row:3;grid-column:1;background:var(--panel);border-top:1px solid var(--line)}
+  #navw{grid-row:4;grid-column:1;display:block}
   .brand,#zl,#bZi,#bZo,.lg{display:none}
   .sm{display:inline}
   .grp{padding-right:4px;flex:0 0 auto}
   .btn{padding:0 11px;flex:0 0 auto}
   #bSheet{display:grid;flex:0 0 auto}
+  body.office #bNew{display:none}
+  body.office header .grp:has(#bNew){display:none}
   main{grid-row:2;grid-column:1}
-  nav{grid-row:3;grid-column:1;flex-direction:row;border-right:0;border-top:1px solid var(--line);padding:0 6px;overflow-x:auto;overflow-y:hidden;gap:2px;scrollbar-width:none}
+  nav{height:100%;flex-direction:row;border-right:0;border-top:1px solid var(--line);padding:0 6px;overflow-x:auto;overflow-y:hidden;gap:2px;scrollbar-width:none}
   nav::-webkit-scrollbar{display:none}
   nav .ib{flex:0 0 48px;height:46px}
   nav hr{width:0;height:28px;border:0;border-left:1px solid var(--line);margin:0 4px;flex:0 0 auto}
@@ -97,7 +121,7 @@ body.office #bCopy,body.office #bPng,body.office #bSvg,body.office #bOpen,body.o
 </head>
 <body>
 <div id="app">
-<header>
+<header><div class="hs" id="hs">
   <div class="brand">Vẽ Hình Học</div>
   <div class="grp">
     <button class="ib" id="bNew" title="Trang mới"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/></svg></button>
@@ -121,8 +145,9 @@ body.office #bCopy,body.office #bPng,body.office #bSvg,body.office #bOpen,body.o
   <button class="btn" id="bPng"><span class="lg">Tải </span>PNG</button>
   <button class="btn" id="bSvg"><span class="lg">Tải </span>SVG</button>
   <button class="ib" id="bSheet" title="Tùy chọn"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5h9M15 5h2M3 10h3M9 10h8M3 15h7M13 15h4"/><circle cx="13.5" cy="5" r="1.6"/><circle cx="7.5" cy="10" r="1.6"/><circle cx="11.5" cy="15" r="1.6"/></svg></button>
-</header>
-<nav id="tools"></nav>
+</div></header>
+<div id="navw" class="sw"><nav id="tools"></nav></div>
+<div id="tplw" class="sw"><div id="tplstrip" class="strip"></div></div>
 <main id="stage"><svg id="cv" xmlns="http://www.w3.org/2000/svg"><defs id="defs"></defs><g id="g"></g></svg><div id="fab" class="fab"><button id="fDone" class="btn pri">Xong</button><button id="fCancel" class="btn">Hủy</button></div></main>
 <aside id="side">
   <div class="sh"><i></i><button class="ib" id="bClose" title="Đóng"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
@@ -563,13 +588,14 @@ async function insertOffice(){
   if(err){const b=await svgToPng(exportSVG(false));err=await officeSet(await blobToB64(b),Office.CoercionType.Image,w,h)}
   toast(err?'Không chèn được: '+err:'Đã chèn vào '+where);
 }
+const INS_ICON='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H5v16h10V7z"/><path d="M12 2v5h3"/><path d="M10 8v6M7.5 11.5L10 14l2.5-2.5"/></svg>';
 function initOffice(){
   if(!window.Office)return;
   Office.onReady(info=>{
     if(!info.host)return;
     OFFICE=info.host===Office.HostType.PowerPoint?'PowerPoint':'Word';
     document.body.classList.add('office');
-    const b=$('#bIns');b.style.display='';b.textContent='Chèn vào '+OFFICE;b.onclick=insertOffice;
+    const b=$('#bIns');b.style.display='';b.title='Chèn vào '+OFFICE;b.innerHTML=INS_ICON;b.onclick=insertOffice;
     renderPane();
   });
 }
@@ -963,10 +989,26 @@ document.addEventListener('keyup',e=>{if(e.key==='Alt')altKey=false;if(e.code===
 window.addEventListener('resize',render);
 
 /* ---------- start ---------- */
+function buildStrip(){
+  $('#tplstrip').innerHTML=TPL.map(([g,items])=>items.map(([k,n])=>`<button data-tpl="${k}" title="${n}">${tplIcon(k)}<span>${n}</span></button>`).join('')).join('<i></i>');
+}
+$('#tplstrip').addEventListener('click',e=>{const b=e.target.closest('[data-tpl]');if(b)insertTpl(b.dataset.tpl)});
+const ARR=d=>`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d?'M8 4l6 6-6 6':'M12 4l-6 6 6 6'}"/></svg>`;
+function addArrows(wrap,sc){
+  const l=document.createElement('button'),r=document.createElement('button');
+  l.className='arr l';r.className='arr r';l.innerHTML=ARR(0);r.innerHTML=ARR(1);l.title='Sang trái';r.title='Sang phải';
+  wrap.appendChild(l);wrap.appendChild(r);
+  const upd=()=>{const max=sc.scrollWidth-sc.clientWidth;l.classList.toggle('show',sc.scrollLeft>2);r.classList.toggle('show',max>2&&sc.scrollLeft<max-2)};
+  l.onclick=()=>sc.scrollBy({left:-sc.clientWidth*0.7,behavior:'smooth'});
+  r.onclick=()=>sc.scrollBy({left:sc.clientWidth*0.7,behavior:'smooth'});
+  sc.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);new ResizeObserver(upd).observe(sc);new MutationObserver(upd).observe(sc,{childList:true});
+  setTimeout(upd,50);
+}
 (function init(){
-  initOffice();
+  initOffice();buildStrip();
   try{const s=localStorage.getItem('vhh_state');if(s){const d=JSON.parse(s);if(d.pts&&d.objs){d.cfg={...DEF,...(d.cfg||{})};S=d}}}catch(e){}
   commit();renderTools();render();renderPane();
+  addArrows($('header'),$('#hs'));addArrows($('#navw'),$('#tools'));addArrows($('#tplw'),$('#tplstrip'));
   if(S.objs.length)fit();
 })();
 </script>
