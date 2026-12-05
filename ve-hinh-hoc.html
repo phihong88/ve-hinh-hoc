@@ -249,8 +249,27 @@ function delFigure(id){
   S.objs=S.objs.filter(q=>!(q.p&&q.p.length&&objPts(q).every(x=>set.has(x))));
   set.forEach(x=>delete S.pts[x]);cascade();
 }
+let selLbl=false;
+function isVertex(id){return S.objs.some(o=>(['segment','line','ray','poly','angle','para','perp'].includes(o.type)&&o.p.includes(id))||(o.type==='circle'&&o.p[0]===id))}
+function figPts(id){const o=obj(id);return[...component(o?objPts(o):[id])].filter(x=>S.pts[x]&&(isVertex(x)||S.pts[x].dot))}
+function figHasLabels(id){return figPts(id).some(x=>S.pts[x].showLabel&&S.pts[x].label)}
+function setFigLabels(id,on){figPts(id).forEach(x=>{const p=S.pts[x];if(on){if(!p.label)p.label=nextLabel();p.showLabel=true}else p.showLabel=false});commit();render();renderPane()}
+function hideLabel(id){const p=P(id);if(!p)return;p.showLabel=false;selLbl=false;commit();render();renderPane()}
+function editLabel(id){
+  const p=P(id);if(!p)return;sel=id;selLbl=true;render();
+  const old=document.getElementById('lblEdit');if(old)old.remove();
+  const q=LBL[id]||labelPos(p,adjacency()),r=svg.getBoundingClientRect(),m=$('main').getBoundingClientRect();
+  const inp=document.createElement('input');inp.id='lblEdit';inp.value=p.label||'';
+  inp.style.cssText=`position:absolute;left:${r.left-m.left+(q[0]-view.x)*view.s-34}px;top:${r.top-m.top+(q[1]-view.y)*view.s-17}px;width:68px;height:34px;font:italic 20px 'Times New Roman',serif;text-align:center;border:2px solid #2563eb;border-radius:8px;z-index:8;background:#fff;outline:none`;
+  $('main').appendChild(inp);setTimeout(()=>{inp.focus();inp.select()},0);
+  let done=false;
+  const fin=ok=>{if(done)return;done=true;if(ok){const v=inp.value.trim();if(v){p.label=v;p.showLabel=true}else p.showLabel=false;commit()}inp.remove();render();renderPane()};
+  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')fin(true);else if(e.key==='Escape')fin(false)});
+  inp.addEventListener('blur',()=>fin(true));
+}
 function delSelected(){
   if(!sel){toast('Chưa chọn đối tượng nào');return}
+  if(selLbl&&S.pts[sel]){hideLabel(sel);return}
   if(S.pts[sel])delPoint(sel);
   else{const o=obj(sel);if(!o)return;if(o.type==='poly')delFigure(sel);else delObj(sel)}
   sel=null;commit();render();
@@ -421,7 +440,7 @@ function drawAll(exp){
   for(const p of Object.values(S.pts)){
     const col=p.color||C().color;
     if(p.dot)pts+=`<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(C().width*1.3+1.6)}" fill="${col}"/>`;
-    if(p.showLabel&&p.label){const q=labelPos(p,adj);LBL[p.id]=q;lbs+=txt(q,p.label,{color:col,attr:exp?'':` data-l="${p.id}"`})}
+    if(p.showLabel&&p.label){const q=labelPos(p,adj);LBL[p.id]=q;lbs+=txt(q,p.label,{color:col,attr:exp?'':` data-l="${p.id}"${selLbl&&sel===p.id?' class="sel"':''}`})}
   }
   if(exp)return L.join('')+pts+lbs;
   let h='';
@@ -744,16 +763,24 @@ function openMenu(cx,cy,t){
   if(id){
     sel=id;showTab('props');render();
     const p=S.pts[id],o=obj(id);
-    if(p){
+    if(p&&t.dataset.l){
+      selLbl=true;render();
+      items.push(['Sửa tên',()=>editLabel(id)]);
+      items.push(['Xóa tên này',()=>hideLabel(id),1]);
+      if(p.lx!=null)items.push(['Đặt lại vị trí tên',()=>{delete p.lx;delete p.ly;commit()}]);
+      items.push(0,['Ẩn tên tất cả đỉnh của hình',()=>setFigLabels(id,false)]);
+    }else if(p){
       items.push(['Đổi tên điểm',()=>{openSheet('props');setTimeout(()=>{const i=pane.querySelector('[data-k=label]');if(i){i.focus();i.select()}},30)}]);
       items.push([p.showLabel?'Ẩn tên điểm':'Hiện tên điểm',()=>{p.showLabel=!p.showLabel;if(p.showLabel&&!p.label)p.label=nextLabel();commit()}]);
       items.push([p.dot?'Ẩn chấm':'Hiện chấm',()=>{p.dot=!p.dot;commit()}]);
       if(p.lx!=null)items.push(['Đặt lại vị trí tên',()=>{delete p.lx;delete p.ly;commit()}]);
+      items.push([figHasLabels(id)?'Ẩn tên các đỉnh của hình':'Hiện tên các đỉnh của hình',()=>setFigLabels(id,!figHasLabels(id))]);
       items.push(0,['Nhân bản cả hình',dupFigure],0);
       items.push(['Xóa điểm',()=>{delPoint(id);sel=null;commit()},1]);
       items.push(['Xóa cả hình',()=>{delFigure(id);sel=null;commit()},1]);
     }else if(o){
       items.push(['Chỉnh sửa…',()=>{openSheet('props');setTimeout(()=>{const i=pane.querySelector('textarea,input');if(i)i.focus()},30)}]);
+      if(o.type!=='text'&&figPts(id).length)items.push([figHasLabels(id)?'Ẩn tên các đỉnh':'Hiện tên các đỉnh',()=>setFigLabels(id,!figHasLabels(id))]);
       items.push(['Nhân bản',dupFigure],0);
       if(o.type==='poly')items.push([o.filled?'Bỏ tô màu':'Tô màu',()=>{o.filled=!o.filled;commit()}]);
       else items.push([TYPE_DEL[o.type]||'Xóa',()=>{delObj(id);sel=null;commit()},1]);
@@ -781,6 +808,7 @@ svg.addEventListener('wheel',closeMenu,{passive:true});
 
 /* ---------- pointer ---------- */
 function toW(e){const r=svg.getBoundingClientRect();return[view.x+(e.clientX-r.left)/view.s,view.y+(e.clientY-r.top)/view.s]}
+let lblTap={id:null,t:0};
 const PTRS=new Map();let pinch=null,tap=null,lastTap={t:0,x:0,y:0};
 function cancelDrag(){
   if(!drag)return;
@@ -796,6 +824,7 @@ function startPinch(){
   pinch={d0:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),s0:view.s,w:[view.x+m[0]/view.s,view.y+m[1]/view.s]};
 }
 svg.addEventListener('pointerdown',e=>{
+  if(e.button===2)return;
   PTRS.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try{svg.setPointerCapture(e.pointerId)}catch(_){}
   if(PTRS.size===2){if(lp){clearTimeout(lp.t);lp=null}cancelDrag();tap=null;startPinch();render();return}
@@ -812,6 +841,8 @@ svg.addEventListener('pointerdown',e=>{
     if(touch){tap={x,y,cx:e.clientX,cy:e.clientY,t,vx:view.x,vy:view.y,pan:false};render();return}
     toolClick(x,y,t,e);return;
   }
+  selLbl=!!(t&&t.dataset.l);
+  if(t&&t.dataset.l){const now=Date.now();if(lblTap.id===t.dataset.l&&now-lblTap.t<400){lblTap={id:null,t:0};editLabel(t.dataset.l);return}lblTap={id:t.dataset.l,t:now}}
   if(t&&t.dataset.p){sel=t.dataset.p;const p=P(sel);drag={k:'pt',id:sel,s:[p.x,p.y],moved:false}}
   else if(t&&t.dataset.l){sel=t.dataset.l;const p=P(sel),q=LBL[sel]||[x,y];drag={k:'lbl',id:sel,g:sub(q,[x,y]),l0:[p.lx,p.ly],moved:false}}
   else if(t&&t.dataset.o){
@@ -902,7 +933,7 @@ function renderPane(){
   const p=S.pts[sel],o=obj(sel);
   if(p){
     h=`<div class="sec">Điểm</div>`+R('Tên',fTxt('label'))+R('Hiện tên',fChk('showLabel'))+R('Hiện chấm',fChk('dot'))+R('Màu',fColor('color'));
-    h+=`<div class="acts">${p.lx!=null?'<button class="btn" data-act="lblreset">Đặt lại vị trí tên</button>':''}<button class="btn danger" data-act="del">Xóa điểm</button></div>`;
+    h+=`<div class="acts"><button class="btn" data-act="figlbl">${figHasLabels(p.id)?'Ẩn tên cả hình':'Hiện tên cả hình'}</button>${p.lx!=null?'<button class="btn" data-act="lblreset">Đặt lại vị trí tên</button>':''}<button class="btn danger" data-act="del">Xóa điểm</button></div>`;
   }else if(o){
     h=`<div class="sec">${NAMES[o.type]}</div>`;
     switch(o.type){
@@ -918,7 +949,8 @@ function renderPane(){
       case 'text':h+=`<textarea data-k="text">${esc(o.text)}</textarea>`+R('Cỡ chữ',fNum('size',8,96,1))+R('Màu',fColor('color'))+R('Đậm',fChk('bold'))+R('Nghiêng',fChk('italic'));break;
       case 'solid':h+=R('Màu nét',fColor('color'))+R('Độ dày',fNum('width',0.5,8,0.5))+R('Bán kính, chiều cao',fChk('axis'));break;
     }
-    h+=`<div class="acts"><button class="btn" data-act="dup">Nhân bản</button>${o.type!=='text'?'<button class="btn danger" data-act="delfig">Xóa cả hình</button>':''}<button class="btn danger" data-act="del">Xóa</button></div>`;
+    const fl=o.type!=='text'&&figPts(o.id).length?`<button class="btn" data-act="figlbl">${figHasLabels(o.id)?'Ẩn tên đỉnh':'Hiện tên đỉnh'}</button>`:'';
+    h+=`<div class="acts">${fl}<button class="btn" data-act="dup">Nhân bản</button>${o.type!=='text'?'<button class="btn danger" data-act="delfig">Xóa cả hình</button>':''}<button class="btn danger" data-act="del">Xóa</button></div>`;
   }else{
     h=`<div class="sec">Nét vẽ mặc định</div>`+R('Màu nét',fColor('cfg.color'))+R('Độ dày',fNum('cfg.width',0.5,10,0.5))+R('Cỡ chữ tên điểm',fNum('cfg.lsize',10,60,1))+R('Chữ nghiêng',fChk('cfg.litalic'));
   }
@@ -945,6 +977,7 @@ pane.addEventListener('click',e=>{
   if(a==='del')delSelected();
   else if(a==='delfig'){delFigure(sel);sel=null;commit();render()}
   else if(a==='dup')dupFigure();
+  else if(a==='figlbl'){setFigLabels(sel,!figHasLabels(sel));return}
   else if(a==='lblreset'){const p=P(sel);delete p.lx;delete p.ly;commit();render()}
   renderPane();
 });
