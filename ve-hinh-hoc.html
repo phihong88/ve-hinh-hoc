@@ -131,7 +131,7 @@ body.office #bCopy,body.office #bPng,body.office #bSvg,body.office #bOpen,body.o
   <div class="grp">
     <button class="ib" id="bUndo" title="Hoàn tác"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4"/><path d="M3 8h9a5 5 0 010 10H8"/></svg></button>
     <button class="ib" id="bRedo" title="Làm lại"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4l4 4-4 4"/><path d="M17 8H8a5 5 0 000 10h4"/></svg></button>
-    <button class="ib" id="bDel" title="Xóa mục đang chọn"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12"/></svg></button>
+    <button class="ib" id="bDel" title="Xóa trang"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12"/></svg></button>
   </div>
   <div class="grp">
     <button class="ib" id="bZo" title="Thu nhỏ"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10h12"/></svg></button>
@@ -169,7 +169,7 @@ body.office #bCopy,body.office #bPng,body.office #bSvg,body.office #bOpen,body.o
 const $=s=>document.querySelector(s);
 const svg=$('#cv'),G=$('#g'),DEFS=$('#defs'),pane=$('#pane');
 const LETTERS='ABCDEGHIKLMNPQRSTUVXY';
-const DEF={grid:'square',step:40,snap:true,autoLabel:true,color:'#111827',width:2,font:'Times New Roman',lsize:22,litalic:true,unit:'cm',bg:'white',scale:3,expGrid:false,insMode:'svg'};
+const DEF={grid:'square',step:40,snap:true,autoLabel:true,dots:false,color:'#111827',width:2,font:'Times New Roman',lsize:22,litalic:true,unit:'cm',bg:'white',scale:3,expGrid:false,insMode:'svg'};
 let S=blank(),view={x:-60,y:-60,s:1},tool='select',sel=null,pending=[],pendXY=[],mouse=[0,0],hist=[],hi=-1,drag=null,tab='props',LBL={},space=false;
 
 function blank(){return{v:1,pts:{},objs:[],nid:1,cfg:{...DEF}}}
@@ -267,7 +267,21 @@ function editLabel(id){
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')fin(true);else if(e.key==='Escape')fin(false)});
   inp.addEventListener('blur',()=>fin(true));
 }
+let msel=new Set(),box=null;
+function clearPage(){if(!S.objs.length&&!Object.keys(S.pts).length)return;S.objs=[];S.pts={};sel=null;msel.clear();pending=[];pendXY=[];commit();render();renderPane();toast('Đã xóa trang — Ctrl+Z để lấy lại')}
+function boxSelect(b){
+  const x0=Math.min(b[0],b[2]),x1=Math.max(b[0],b[2]),y0=Math.min(b[1],b[3]),y1=Math.max(b[1],b[3]);
+  const inn=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1;msel=new Set();
+  for(const p of Object.values(S.pts))if(inn(p.x,p.y))msel.add(p.id);
+  for(const o of S.objs){if(o.type==='text'){if(inn(o.x,o.y))msel.add(o.id)}else{const ids=objPts(o);if(ids.length&&ids.every(id=>msel.has(id)))msel.add(o.id)}}
+}
+function mselPts(){const r=new Set();msel.forEach(id=>{if(S.pts[id])r.add(id);else{const o=obj(id);if(o)objPts(o).forEach(x=>r.add(x))}});return[...r]}
+function delMulti(){
+  S.objs=S.objs.filter(o=>!msel.has(o.id));msel.forEach(id=>{if(S.pts[id])delete S.pts[id]});
+  msel.clear();sel=null;cascade();commit();render();renderPane();
+}
 function delSelected(){
+  if(msel.size){delMulti();return}
   if(!sel){toast('Chưa chọn đối tượng nào');return}
   if(selLbl&&S.pts[sel]){hideLabel(sel);return}
   if(S.pts[sel])delPoint(sel);
@@ -425,12 +439,14 @@ function drawObj(o,exp,adj){
   default:return null;
   }
   if(exp)return vis?[layer,vis]:null;
-  return [layer,`<g data-o="${o.id}"${sel===o.id||(pending[0]===o.id&&(tool==='para'||tool==='perp'))?' class="sel"':''}>${hit}${vis}</g>`];
+  return [layer,`<g data-o="${o.id}"${sel===o.id||msel.has(o.id)||(pending[0]===o.id&&(tool==='para'||tool==='perp'))?' class="sel"':''}>${hit}${vis}</g>`];
 }
 function labelPos(p,adj){
   if(p.lx!=null)return[p.x+p.lx,p.y+p.ly];
   const nb=adj[p.id];let d=[-0.6,-0.8];
   if(nb&&nb.size){let c=[0,0];nb.forEach(id=>{c=add(c,xy(P(id)))});c=mul(c,1/nb.size);const v=nrm(sub(xy(p),c));if(len(v))d=v}
+  const ln=S.objs.find(o=>(o.type==='line'&&o.p.includes(p.id))||(o.type==='ray'&&o.p[1]===p.id));
+  if(ln){const u=lineDir(ln);if(u){let n=[u[1],-u[0]];if(n[1]>0||(Math.abs(n[1])<1e-9&&n[0]>0))n=mul(n,-1);d=n}}
   return add(xy(p),mul(d,C().lsize*0.75+4));
 }
 function drawAll(exp){
@@ -448,7 +464,7 @@ function drawAll(exp){
     const r=9/view.s;
     let s=`<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(r)}" fill="transparent"/>`;
     if(!p.dot)s+=`<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(3.2/view.s)}" fill="#fff" stroke="#94a3b8" stroke-width="${f(1.2/view.s)}"/>`;
-    if(sel===p.id||pending.includes(p.id))s+=`<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(7/view.s)}" fill="none" stroke="#2563eb" stroke-width="${f(2/view.s)}"/>`;
+    if(sel===p.id||msel.has(p.id)||pending.includes(p.id))s+=`<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(7/view.s)}" fill="none" stroke="#2563eb" stroke-width="${f(2/view.s)}"/>`;
     h+=`<g data-p="${p.id}">${s}</g>`;
   }
   return L.join('')+pts+lbs+h;
@@ -541,7 +557,9 @@ function render(){
   svg.setAttribute('viewBox',`${f(view.x)} ${f(view.y)} ${f(vw)} ${f(vh)}`);
   DEFS.innerHTML=patternDef('gp',C().grid,C().step);
   const grid=C().grid!=='none'?`<rect x="${f(view.x)}" y="${f(view.y)}" width="${f(vw)}" height="${f(vh)}" fill="url(#gp)"/>`:'';
-  LIVE=drag&&drag.live?drag.live:[];const pv=preview();G.innerHTML=grid+drawAll(false)+pv+liveMarkup();
+  LIVE=drag&&drag.live?drag.live:[];const pv=preview();
+  const bx=box?`<rect x="${f(Math.min(box[0],box[2]))}" y="${f(Math.min(box[1],box[3]))}" width="${f(Math.abs(box[2]-box[0]))}" height="${f(Math.abs(box[3]-box[1]))}" fill="rgba(37,99,235,.08)" stroke="#2563eb" stroke-width="${f(1.2/view.s)}" stroke-dasharray="${f(5/view.s)} ${f(3/view.s)}"/>`:'';
+  G.innerHTML=grid+drawAll(false)+pv+liveMarkup()+bx;
   $('#zl').textContent=Math.round(view.s*100)+'%';
   svg.classList.toggle('draw',tool!=='select');
   const busy=tool!=='select'&&(pending.length||pendXY.length);$('#fab').classList.toggle('show',!!busy);$('#fDone').style.display=tool==='polygon'&&pending.length>=3?'':'none';
@@ -744,10 +762,10 @@ function toolClick(x,y,t,e){
   }
   const need={point:1,segment:2,line:2,ray:2,circle:2,triangle:3,angle:3,polygon:1e9}[tool];
   if(tool==='polygon'&&pending.length>=3){const h=hitPoint(x,y);if((h&&h.id===pending[0])||e.detail>=2){finish();render();return}}
-  const dotT=['point','segment','line','ray'].includes(tool);
+  const dotT=tool==='point'||(C().dots&&['segment','line','ray'].includes(tool));
   let pid;
   if(tool==='circle'&&pending.length===1){const h=hitPoint(x,y);if(h)pid=h.id;else{const q=snap(x,y);pid=addPt(q[0],q[1]).id}}
-  else{const dp=drawPos(x,y);pid=dp.hit?hitPoint(x,y).id:getPtAt(dp.pos,tool==='circle'?true:dotT)}
+  else{const dp=drawPos(x,y);pid=dp.hit?hitPoint(x,y).id:getPtAt(dp.pos,tool==='circle'?(C().dots||true):dotT)}
   if(pending.includes(pid))return;
   pending.push(pid);
   if(pending.length>=need)finish();
@@ -760,7 +778,9 @@ const TYPE_DEL={segment:'Xóa cạnh này',line:'Xóa đường thẳng',ray:'X�
 function closeMenu(){CM.classList.remove('show')}
 function openMenu(cx,cy,t){
   const id=t&&(t.dataset.p||t.dataset.l||t.dataset.o);const items=[];
-  if(id){
+  if(msel.size&&id&&msel.has(id)){items.push([`Xóa ${msel.size} đối tượng đã chọn`,delMulti,1])}
+  else if(id){
+    msel.clear();
     sel=id;showTab('props');render();
     const p=S.pts[id],o=obj(id);
     if(p&&t.dataset.l){
@@ -787,8 +807,8 @@ function openMenu(cx,cy,t){
       if(o.type!=='text')items.push(['Xóa cả hình',()=>{delFigure(id);sel=null;commit()},1]);
     }
   }else{
-    sel=null;render();
-    items.push(['Vừa khung',fit],['Chọn công cụ Chọn',()=>setTool('select')],0);
+    sel=null;msel.clear();render();
+    items.push(['Chọn tất cả',()=>{msel=new Set([...Object.keys(S.pts),...S.objs.map(o=>o.id)]);render();renderPane()}],['Vừa khung',fit],['Chọn công cụ Chọn',()=>setTool('select')],0);
     items.push(['Xóa toàn bộ trang',()=>{S.objs=[];S.pts={};sel=null;commit();toast('Đã xóa trang — Ctrl+Z để lấy lại')},1]);
   }
   CM.innerHTML=items.map((it,i)=>it?`<button data-i="${i}"${it[2]?' class="d"':''}>${it[0]}</button>`:'<hr>').join('');
@@ -841,6 +861,9 @@ svg.addEventListener('pointerdown',e=>{
     if(touch){tap={x,y,cx:e.clientX,cy:e.clientY,t,vx:view.x,vy:view.y,pan:false};render();return}
     toolClick(x,y,t,e);return;
   }
+  const hitId=t&&(t.dataset.p||t.dataset.o);
+  if(msel.size&&hitId&&msel.has(hitId)){const ids=mselPts(),tx=[...msel].map(obj).filter(o=>o&&o.type==='text');drag={k:'multi',ids,s:ids.map(id=>xy(P(id))),tx,ts:tx.map(o=>[o.x,o.y]),m:[x,y],moved:false};return}
+  msel.clear();
   selLbl=!!(t&&t.dataset.l);
   if(t&&t.dataset.l){const now=Date.now();if(lblTap.id===t.dataset.l&&now-lblTap.t<400){lblTap={id:null,t:0};editLabel(t.dataset.l);return}lblTap={id:t.dataset.l,t:now}}
   if(t&&t.dataset.p){sel=t.dataset.p;const p=P(sel);drag={k:'pt',id:sel,s:[p.x,p.y],moved:false}}
@@ -851,7 +874,8 @@ svg.addEventListener('pointerdown',e=>{
     else if(o.type==='text')drag={k:'txt',o,s:[o.x,o.y],m:[x,y],moved:false};
     else{const ids=[...component(objPts(o))];drag={k:'obj',ids,s:ids.map(id=>xy(P(id))),m:[x,y],moved:false}}
   }
-  else{sel=null;drag={k:'pan',cx:e.clientX,cy:e.clientY,vx:view.x,vy:view.y}}
+  else if(touch){sel=null;drag={k:'pan',cx:e.clientX,cy:e.clientY,vx:view.x,vy:view.y}}
+  else{sel=null;box=[x,y,x,y];drag={k:'box',moved:false}}
   render();renderPane();if(sel)showTab('props');
 });
 svg.addEventListener('pointermove',e=>{altKey=e.altKey;
@@ -871,6 +895,8 @@ svg.addEventListener('pointermove',e=>{altKey=e.altKey;
   }
   if(!drag){if(tool!=='select')render();return}
   if(drag.k==='pan'){view.x=drag.vx-(e.clientX-drag.cx)/view.s;view.y=drag.vy-(e.clientY-drag.cy)/view.s;render();return}
+  if(drag.k==='box'){box[2]=x;box[3]=y;boxSelect(box);render();return}
+  if(drag.k==='multi'){drag.moved=true;let d=sub([x,y],drag.m);if(C().snap&&!e.altKey){const s=C().step;d=[Math.round(d[0]/s)*s,Math.round(d[1]/s)*s]}drag.ids.forEach((id,i)=>{const p=P(id);p.x=drag.s[i][0]+d[0];p.y=drag.s[i][1]+d[1]});drag.tx.forEach((o,i)=>{o.x=drag.ts[i][0]+d[0];o.y=drag.ts[i][1]+d[1]});render();return}
   drag.moved=true;
   if(drag.k==='pt'){const p=P(drag.id);const T=rightCands(drag.id,[x,y]);const q=placeWithSnap([x,y],T,e.altKey);p.x=q[0];p.y=q[1];drag.live=liveFor(q,rightCands(drag.id,q))}
   else if(drag.k==='lbl'){const p=P(drag.id);const q=add([x,y],drag.g);p.lx=q[0]-p.x;p.ly=q[1]-p.y}
@@ -893,6 +919,7 @@ function endPointer(e){
     return;
   }
   tap=null;
+  if(drag&&drag.k==='box'){box=null;drag=null;if(msel.size===1){sel=[...msel][0];msel.clear()}render();renderPane();if(sel||msel.size)showTab('props');return}
   const had=drag&&drag.live;if(drag&&drag.moved&&drag.k!=='pan'){commit();if(drag.k==='ang')renderPane()}drag=null;if(had)render();
 }
 svg.addEventListener('pointerup',endPointer);
@@ -924,13 +951,14 @@ function renderPane(){
   if(tab==='tpl'){pane.innerHTML=TPL.map(([g,items])=>`<div class="sec">${g}</div><div class="tg">${items.map(([k,n])=>`<button data-tpl="${k}">${tplIcon(k)}${n}</button>`).join('')}</div>`).join('');return}
   if(tab==='page'){
     pane.innerHTML=`<div class="sec">Lưới</div>`+R('Kiểu lưới',fSel('cfg.grid',[['none','Không'],['square','Ô vuông'],['dot','Chấm'],['oli','Ô li']]))+R('Cỡ ô (px)',fNum('cfg.step',10,100,5))+R('Bắt điểm vào lưới',fChk('cfg.snap'))+
-    `<div class="sec" style="margin-top:16px">Tên điểm</div>`+R('Tự đặt tên điểm',fChk('cfg.autoLabel'))+R('Phông chữ',fSel('cfg.font',[['Times New Roman','Times New Roman'],['Arial','Arial'],['Cambria Math','Cambria Math'],['Tahoma','Tahoma']]))+R('Cỡ chữ',fNum('cfg.lsize',10,60,1))+R('Chữ nghiêng',fChk('cfg.litalic'))+R('Đơn vị độ dài',fTxt('cfg.unit'))+
+    `<div class="sec" style="margin-top:16px">Tên điểm</div>`+R('Tự đặt tên điểm',fChk('cfg.autoLabel'))+R('Chấm tròn tại điểm',fChk('cfg.dots'))+R('Phông chữ',fSel('cfg.font',[['Times New Roman','Times New Roman'],['Arial','Arial'],['Cambria Math','Cambria Math'],['Tahoma','Tahoma']]))+R('Cỡ chữ',fNum('cfg.lsize',10,60,1))+R('Chữ nghiêng',fChk('cfg.litalic'))+R('Đơn vị độ dài',fTxt('cfg.unit'))+
     `<div class="sec" style="margin-top:16px">Xuất ảnh</div>`+R('Nền',fSel('cfg.bg',[['white','Trắng'],['none','Trong suốt']]))+R('Độ nét',fSel('cfg.scale',[['2','2×'],['3','3×'],['4','4×'],['6','6×']]))+R('Xuất kèm lưới',fChk('cfg.expGrid'))+(OFFICE?R('Chèn dạng',fSel('cfg.insMode',[['svg','Hình vector'],['png','Ảnh PNG']])):'');
     return;
   }
   if(tab==='info'){pane.innerHTML=`<div class="info"><b>Vẽ Hình Học</b><br>Tác giả: Phi Hồng<br>SĐT/Zalo: 0971318088</div>`;return}
   let h='';
   const p=S.pts[sel],o=obj(sel);
+  if(msel.size){pane.innerHTML=`<div class="sec">Đã chọn ${msel.size} đối tượng</div><div class="acts"><button class="btn danger" data-act="delmulti">Xóa</button></div>`;return}
   if(p){
     h=`<div class="sec">Điểm</div>`+R('Tên',fTxt('label'))+R('Hiện tên',fChk('showLabel'))+R('Hiện chấm',fChk('dot'))+R('Màu',fColor('color'));
     h+=`<div class="acts"><button class="btn" data-act="figlbl">${figHasLabels(p.id)?'Ẩn tên cả hình':'Hiện tên cả hình'}</button>${p.lx!=null?'<button class="btn" data-act="lblreset">Đặt lại vị trí tên</button>':''}<button class="btn danger" data-act="del">Xóa điểm</button></div>`;
@@ -938,7 +966,7 @@ function renderPane(){
     h=`<div class="sec">${NAMES[o.type]}</div>`;
     switch(o.type){
       case 'segment':case 'line':case 'ray':
-        h+=strokeRows()+R('Kí hiệu bằng nhau',fSel('ticks',[[0,'Không'],[1,'|'],[2,'||'],[3,'|||']]))+R('Ghi độ dài',fSel('lenMode',[['none','Không'],['auto','Tự động'],['text','Tự nhập']]));
+        h+=strokeRows()+R('Chấm tròn ở 2 điểm',`<input type="checkbox" data-act="enddots"${o.p.every(id=>P(id)&&P(id).dot)?' checked':''}>`)+R('Kí hiệu bằng nhau',fSel('ticks',[[0,'Không'],[1,'|'],[2,'||'],[3,'|||']]))+R('Ghi độ dài',fSel('lenMode',[['none','Không'],['auto','Tự động'],['text','Tự nhập']]));
         if(o.lenMode==='text')h+=R('Nội dung',fTxt('lenText'));
         if(o.type!=='segment')h+=R('Phần kéo dài',fNum('ext',0,300,5));break;
       case 'para':h+=strokeRows()+R('Chiều dài',fNum('len',40,1200,10));break;
@@ -960,6 +988,7 @@ function edgeColor(o){const s=segFind(o.p[0],o.p[1]);return s?s.color:C().color}
 function readVal(el){if(el.type==='checkbox')return el.checked;if(el.type==='number'||el.type==='range'){const v=parseFloat(el.value);return isNaN(v)?null:v}return el.value}
 pane.addEventListener('input',e=>{
   const el=e.target;
+  if(el.dataset.act==='enddots'){const o=obj(sel);o.p.forEach(id=>{if(P(id))P(id).dot=el.checked});render();return}
   if(el.dataset.act==='edgecol'){const o=obj(sel);o.p.forEach((id,i)=>{const s=segFind(id,o.p[(i+1)%o.p.length]);if(s)s.color=el.value});render();return}
   const k=el.dataset.k;if(!k)return;const[o,kk]=target(k);if(!o)return;
   let v=readVal(el);if(v===null)return;
@@ -977,6 +1006,7 @@ pane.addEventListener('click',e=>{
   if(a==='del')delSelected();
   else if(a==='delfig'){delFigure(sel);sel=null;commit();render()}
   else if(a==='dup')dupFigure();
+  else if(a==='delmulti'){delMulti();return}
   else if(a==='figlbl'){setFigLabels(sel,!figHasLabels(sel));return}
   else if(a==='lblreset'){const p=P(sel);delete p.lx;delete p.ly;commit();render()}
   renderPane();
@@ -999,7 +1029,7 @@ $('#bOpen').onclick=()=>$('#fin').click();
 $('#fin').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;
   try{const d=JSON.parse(await fl.text());if(!d.pts||!d.objs)throw 0;d.cfg={...DEF,...(d.cfg||{})};S=d;sel=null;commit();fit();renderPane();toast('Đã mở '+fl.name)}catch(err){toast('Tệp không hợp lệ')}};
 $('#bSave').onclick=saveFile;
-$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#bDel').onclick=delSelected;
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#bDel').onclick=clearPage;
 $('#bZi').onclick=()=>zoomBy(1.2);$('#bZo').onclick=()=>zoomBy(1/1.2);$('#bFit').onclick=fit;
 $('#bCopy').onclick=copyImage;$('#bPng').onclick=savePng;$('#bSvg').onclick=saveSvg;
 document.addEventListener('keydown',e=>{
@@ -1012,8 +1042,9 @@ document.addEventListener('keydown',e=>{
   else if(c&&(k==='y'||(k==='z'&&e.shiftKey))){e.preventDefault();redo()}
   else if(c&&k==='c'){e.preventDefault();copyImage()}
   else if(c&&k==='d'){e.preventDefault();dupFigure()}
+  else if(c&&k==='a'){e.preventDefault();setTool('select');sel=null;msel=new Set([...Object.keys(S.pts),...S.objs.map(o=>o.id)]);render();renderPane()}
   else if(k==='delete'||k==='backspace'){e.preventDefault();delSelected()}
-  else if(k==='escape'){if(CM.classList.contains('show')){closeMenu();return}if(pending.length||pendXY.length){pending=[];pendXY=[];render()}else{setTool('select');sel=null;render();renderPane()}}
+  else if(k==='escape'){if(CM.classList.contains('show')){closeMenu();return}if(msel.size){msel.clear();render();renderPane();return}if(pending.length||pendXY.length){pending=[];pendXY=[];render()}else{setTool('select');sel=null;render();renderPane()}}
   else if(k==='enter'&&tool==='polygon'&&pending.length>=3){finish();render()}
   else if(!c&&k==='v')setTool('select');
 });
